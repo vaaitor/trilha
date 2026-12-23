@@ -1,0 +1,16 @@
+name: Aviso diário
+on:
+  schedule:
+    - cron: '53 22 * * *' # 19h53 no horário de Brasília
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save web-push@3
+      - run: node send.js
+        env:
+          PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}
