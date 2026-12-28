@@ -42,9 +42,17 @@ function fluxo(){
  <button class="add" data-a="newx" data-s="${s.id}">+ subtarefa</button></div></div><div class="arrow">↓</div>`}).join('')}
  <button class="add" data-a="news" style="margin:0 0 10px">+ etapa</button><div class="node goal">${ta('goal',S.goal)}</div>`;
 }
+const GH='https://github.com/vaaitor/trilha/';
 function ajustes(){
- return `<h1>Avisos</h1><div class="card"><p>1. Toque em ativar e permita as notificações.<br>2. Copie o código.<br>3. No GitHub: Settings, Secrets and variables, Actions, New repository secret. Nome: <b>PUSH_CONFIG</b>. Cole o código.</p>
- <button class="go" data-a="push">Ativar notificações</button><textarea class="field" id="code" rows="4" readonly placeholder="O código aparece aqui. Não mande para ninguém.">${esc(S.push||'')}</textarea><button class="add" data-a="copy">Copiar código</button><button class="add" data-a="test">Testar aviso agora</button></div>
+ const perm=typeof Notification!=='undefined'&&Notification.permission==='granted',on=S.push&&perm;
+ return `<h1>Avisos</h1><div class="sm">De manhã, o que tem para hoje. À noite, o que falta marcar. Um aviso para cada hábito.</div><div style="height:12px"></div>
+ ${!on?'<div class="card big"><div>Receba avisos do treino, da leitura e do que você criar</div><b>Avisos desligados</b><button class="go" data-a="push">Ativar avisos</button></div>'
+ :S.pushOk?`<div class="card big"><div>Por volta das 8h e das 20h</div><b>Avisos ligados ✓</b><button class="go" data-a="test">Testar neste celular</button></div>
+ <details class="card"><summary>Configuração</summary><div class="sm how">Só mexa aqui se os avisos pararem de chegar.</div><a class="add ln" href="${GH}actions/workflows/aviso.yml" target="_blank" rel="noopener">Enviar um aviso pelo GitHub</a><button class="add" data-a="redo">Refazer a ligação</button></details>`
+ :`<div class="card big"><div>Falta ligar ao GitHub</div><b>Só uma vez, em 3 passos</b><div style="font-size:13px">É ele que manda o aviso com o app fechado.</div></div>
+ <div class="card"><b>1. Copie o código</b><button class="add" data-a="copy">Copiar código</button><div class="sm how">É uma senha do seu aviso. Não mande para ninguém.</div></div>
+ <div class="card"><b>2. Cole no GitHub</b><a class="add ln" href="${GH}settings/secrets/actions/new" target="_blank" rel="noopener">Abrir a página certa</a><div class="how">Em <b>Name</b>, escreva <b>PUSH_CONFIG</b>. Em <b>Secret</b>, cole o código. Toque em <b>Add secret</b>.</div></div>
+ <div class="card"><b>3. Volte aqui</b><button class="add" data-a="pok">Pronto, já colei</button></div>`}
  <h2>Backup</h2><div class="card"><button class="add" data-a="bk">Copiar backup</button><textarea class="field" id="bk" rows="3" placeholder="Para restaurar, cole o backup aqui"></textarea><button class="add" data-a="rs">Restaurar</button></div>`;
 }
 // ---- Treino ----
@@ -107,7 +115,7 @@ async function push(){
  const pub=await crypto.subtle.exportKey('raw',k.publicKey),prv=(await crypto.subtle.exportKey('jwk',k.privateKey)).d;
  await (await reg.pushManager.getSubscription())?.unsubscribe();
  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pub});
- S.push=JSON.stringify({sub,publicKey:b64(pub),privateKey:prv});
+ S.push=JSON.stringify({sub,publicKey:b64(pub),privateKey:prv});S.pushOk=false;
 }
 function shrink(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);res(c.toDataURL('image/jpeg',.75))};i.onerror=rej;i.src=URL.createObjectURL(file)})}
 document.addEventListener('click',async e=>{
@@ -136,10 +144,12 @@ document.addEventListener('click',async e=>{
  else if(a==='delx')st.subs=st.subs.filter(x=>x.id!==i);
  else if(a==='dels'){if(!confirm('Apagar a etapa?'))return;S.steps=S.steps.filter(x=>x!==st)}
  else if(a==='push'){try{await push()}catch(err){alert('Não deu para ativar: '+err.message)}}
- else if(a==='copy'){await navigator.clipboard.writeText(S.push||'');return}
- else if(a==='test'){const m=message(S),r=await navigator.serviceWorker.ready;r.showNotification(m.title,{body:m.body,image:m.image,icon:'icon-192.png'}).catch(()=>alert('Ative as notificações primeiro.'));return}
- else if(a==='bk'){await navigator.clipboard.writeText(JSON.stringify({...S,push:''}));alert('Backup copiado.');return}
- else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo=''});if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push};migrate()}catch{return alert('Backup inválido.')}}
+ else if(a==='copy'){await navigator.clipboard.writeText(S.push||'');el.textContent='Copiado ✓';return}
+ else if(a==='pok')S.pushOk=true;
+ else if(a==='redo'){if(!confirm('Isso cria um código novo, e você terá que colar de novo no GitHub. Continuar?'))return;try{await push()}catch(err){alert('Não deu para ativar: '+err.message)}}
+ else if(a==='test'){const r=await navigator.serviceWorker.ready;notify(r,S).catch(()=>alert('Ative os avisos primeiro.'));return}
+ else if(a==='bk'){await navigator.clipboard.writeText(JSON.stringify({...S,push:'',pushOk:false}));alert('Backup copiado.');return}
+ else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo=''});if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push,pushOk:S.pushOk};migrate()}catch{return alert('Backup inválido.')}}
  await save(S);render();
 });
 document.addEventListener('input',e=>{

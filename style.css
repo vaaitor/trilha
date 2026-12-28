@@ -38,3 +38,4 @@ nav button{flex:1;padding:14px 0;color:var(--mu)}nav .on{color:#7F77DD;font-weig
 .bar{height:8px;border-radius:9px;background:var(--bg);margin:8px 0;overflow:hidden}.bar i{display:block;height:100%;background:#1D9E75}
 .week small{font-size:10px}summary{cursor:pointer;font-weight:600}
 nav button{font-size:14px}
+.ln{text-align:center;text-decoration:none}.card>b+.add{margin-top:10px}
