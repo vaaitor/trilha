@@ -1,4 +1,4 @@
-let S,tab='hoje',sel=0,month=new Date(),min5=false;
+let S,tab='trilha',sel=0,ed='',month=new Date(),min5=false;
 const $=document.getElementById('app'),today=()=>iso(new Date());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const id=()=>Math.random().toString(36).slice(2,9);
@@ -10,29 +10,72 @@ const fresh=()=>({start:'Eu hoje',goal:'Minha meta: ganhar mais dinheiro e viver
 const current=()=>S.steps.find(s=>!s.subs.length||s.subs.some(x=>!x.ok));
 const ta=(f,v,extra='')=>`<textarea class="t" rows="1" data-f="${f}" ${extra} aria-label="editar texto">${esc(v)}</textarea>`;
 
-function hoje(){
- const d=new Date(),cur=current(),sub=cur?.subs.find(x=>!x.ok),list=S.habits.filter(h=>due(h)),failed=list.filter(h=>!h.done[today()]&&failedLast(h));
- const mon=addDays(d,-((d.getDay()+6)%7));
- return `<h1>Hoje</h1><div class="sm">${d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div>
- <div class="card big" style="margin-top:12px"><div>Seu próximo passo</div><b>${esc(sub?sub.t:'Adicione um passo no Fluxo')}</b>
- ${sub?`<button class="go" data-a="sub" data-s="${cur.id}" data-i="${sub.id}">Feito</button><div style="margin-top:12px;font-size:13px"><button data-a="min">${min5?'Vale só 5 minutos hoje. Comece agora.':'Dia difícil? Toque aqui'}</button></div>`:''}</div>
- ${failed.map(h=>`<div class="card alert"><b>Não falhe duas vezes:</b> ${esc(h.name)}${h.why?`<div>Seu porquê: ${esc(h.why)}</div>`:''}</div>`).join('')}
- <h2>Hábitos de hoje</h2>${list.map(h=>{const ok=h.done[today()];return `<div class="card"><div class="row"><button class="ck ${ok?'on':''}" data-a="hab" data-i="${h.id}" aria-label="marcar ${esc(h.name)}">${ok?'✓':''}</button><div class="grow"><b>${esc(h.name)}</b><div class="sm">${h.min?'mínimo: '+esc(h.min):''}</div></div>${h.id===S.fit.hid?'<button class="lk" data-a="tab" data-n="treino">ver treino ›</button>':''}</div>${h.photo?`<img class="ph" src="${h.photo}" alt="">`:''}</div>`}).join('')||'<div class="card sm">Hoje é folga.</div>'}
- <h2>Sua semana</h2><div class="card"><div class="week">${[0,1,2,3,4,5,6].map(i=>{const x=addDays(mon,i),l=S.habits.map(h=>status(h,x)),c=l.includes('x')?'r':l.includes('v')&&S.habits.every(h=>!due(h,x)||h.done[iso(x)])?'v':'f';return `<div class="${c} ${iso(x)===today()?'now':''}">${'STQQSSD'[i]}</div>`}).join('')}</div></div>
- ${d.getDay()===0?`<h2>Revisão de domingo</h2><textarea class="field" data-f="review" placeholder="O que funcionou? Qual é o próximo passo?">${esc(S.review)}</textarea>`:''}`;
+// ---- Trilha: 4 semanas de caminho, contadas a partir da segunda-feira em que ela começou ----
+const WK=[['Floresta','🌲'],['Lago','🏞️'],['Outono','🍂'],['Neve','❄️']],EL=['árvore','pedras','laguinho','lamparina','flores'],ELS={treino:1,caminhada:1,ler:0,agua:2,dormir:3,estudar:4,mente:4,comer:4,dinheiro:1,outro:4};
+const noon=k=>new Date(k+'T12:00'),monday=d=>addDays(d,-((d.getDay()+6)%7));
+const elOf=h=>h.el??ELS[kindOf(S,h,new Date())[0]]??4,icOf=(h,d=new Date())=>kindOf(S,h,d)[1];
+const dayIx=(d=new Date())=>Math.round((noon(iso(d))-noon(S.trail))/864e5),turn=()=>Math.floor(dayIx()/28),dayAt=(i,t=turn())=>addDays(noon(S.trail),t*28+i);
+// Feitos e não feitos; hoje só entra quando já foi feito
+function score(a,b,hs=S.habits){let v=0,x=0;for(let d=a;iso(d)<=iso(b)&&iso(d)<=today();d=addDays(d,1))hs.forEach(h=>{const s=status(h,d);if(s==='v')v++;if(s==='x')x++});return{v,x,n:v+x,p:v+x?Math.round(v/(v+x)*100):0}}
+const meter=(v,c='#4fae78')=>`<div class="bar"><i style="width:${Math.min(100,v)}%;background:${c}"></i></div>`;
+let look=-1,listOpen=false,farV=false,ready=0;
+function start3d(){
+ if(ready)return;ready=1;const s=document.createElement('script');s.src='trilha3d.js';
+ s.onload=()=>{if(window.Trilha3D?.erro)return no3d();ready=2;Trilha3D.abre(document.getElementById('cena'),{dia:i=>{look=i===dayIx()%28?-1:i;trailUI()},semana:showWeek,fecha:()=>setList(false),longe:v=>{if(v!==farV){farV=v;if(v)setList(false);trailUI()}}});feed();render()};
+ s.onerror=no3d;document.head.append(s);
 }
+function no3d(){ready=3;document.body.classList.add('sem3d');listOpen=true;render()}
+function feed(){
+ if(ready!==2)return;const t=turn(),n=dayIx()%28,h=new Date().getHours(),list=[];
+ for(let i=0;i<=n;i++){const d=dayAt(i,t),f=S.habits.filter(x=>x.done[iso(d)]).map(x=>({id:x.id,el:elOf(x)}));list.push({feitos:f,falhou:!f.length&&i<n&&S.habits.some(x=>status(x,d)==='x')})}
+ Trilha3D.dados(list,n,h>=5&&h<12?0:h>=12&&h<18?1:2,t);
+}
+function setList(v){listOpen=v;window.Trilha3D?.lista?.(v);trailUI()}
+function trilha(){return `<div class="hud"><button id="wk" data-a="mes3"></button><button id="alto" data-a="alto"></button></div><section id="card"><button id="hd" data-a="lista"><i></i></button><div class="row"><b class="grow" id="ttl"></b><button class="lk" id="bk" data-a="volta">Voltar para hoje</button></div><div id="ics"></div><div id="rows"></div></section>`}
+function trailUI(){
+ const c=document.getElementById('card');if(!c)return;
+ const n=dayIx()%28,i=look<0?n:look,d=dayAt(i),old=i!==n,next=i>n,w=Math.floor(i/7),sc=score(dayAt(w*7),dayAt(w*7+6));
+ const hs=S.habits.filter(h=>h.done[iso(d)]||due(h,d)&&(!old||iso(d)>=h.since)),ok=hs.filter(h=>h.done[iso(d)]);
+ document.getElementById('wk').innerHTML=`<b>Semana ${w+1}</b><span>${WK[w][1]} ${WK[w][0]}${sc.n?' · '+sc.p+'%':''}</span>`;
+ const al=document.getElementById('alto');al.textContent=farV?'Ver de perto':'Ver do alto';al.hidden=ready!==2;
+ c.classList.toggle('open',listOpen);document.getElementById('hd').setAttribute('aria-label',listOpen?'Fechar a lista':'Abrir a lista');document.getElementById('hd').setAttribute('aria-expanded',listOpen);
+ const lab=old?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,''):'Hoje';
+ document.getElementById('ttl').textContent=next?lab+': ainda vem':hs.length?`${lab}: ${ok.length} de ${hs.length}`:lab+': folga';
+ document.getElementById('bk').hidden=!old;const foc=document.activeElement?.dataset?.i;
+ document.getElementById('ics').innerHTML=(next?[]:hs).map(h=>`<button data-a="hab" data-i="${h.id}" ${old?'disabled':''} aria-pressed="${!!h.done[iso(d)]}" aria-label="${esc(h.name)}">${icOf(h,d)}</button>`).join('')+(old?'':'<button class="plus" data-a="newh" aria-label="criar hábito">+</button>');
+ document.getElementById('rows').innerHTML=(next?'<p class="sm">Esse ponto ainda está no caminho.</p>':hs.map(h=>{const p=score(dayAt(w*7),dayAt(w*7+6),[h]),on=!!h.done[iso(d)];return `<div class="hrow"><button class="ck ${on?'on':''}" data-a="hab" data-i="${h.id}" ${old?'disabled':''} aria-pressed="${on}" aria-label="marcar ${esc(h.name)}">${on?'✓':''}</button><div class="grow"><div class="row"><b class="grow">${icOf(h,d)} ${esc(h.name)}</b><span class="sm">${p.v} de ${p.n} na semana</span></div>${meter(p.p)}<div class="sm">${!old&&!on&&failedLast(h)?'Ontem não deu. Hoje, faz o mínimo'+(h.min?': '+esc(h.min):'')+'.':(h.min&&!on?'mínimo: '+esc(h.min)+' · ':'')+'na trilha: '+EL[elOf(h)]}</div></div>${h.id===S.fit.hid&&!old?'<button class="lk" data-a="tab" data-n="treino">ver ›</button>':''}</div>`}).join(''))+(old&&!next?'<p class="sm">Para corrigir um dia, use a aba Mês.</p>':'');
+ if(foc)c.querySelector(`[data-i="${CSS.escape(foc)}"]`)?.focus();
+}
+function modal(h){const el=document.getElementById('pop')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'pop'}));el.innerHTML=`<div class="veil"><div class="box" role="dialog" aria-modal="true">${h}<button class="go" style="margin-top:16px" data-a="popx">Continuar</button></div></div>`;el.querySelector('.go').focus()}
+const line=(n,t,p)=>`<div class="row" style="margin-top:10px;text-align:left"><span class="grow">${n}</span><span style="font-weight:650">${t}</span></div>${meter(p,'#f6cd78')}`;
+function showWeek(w,t=turn(),done){
+ const a=dayAt(w*7,t),b=dayAt(w*7+6,t),x=score(a,b);
+ if(w>3)return showMonth();
+ if(!x.n)return modal(`<div class="bigic">${WK[w][1]}</div><b>${WK[w][0]}</b><div class="sm2">${iso(a)>today()?'Você chega aqui dia '+a.toLocaleDateString('pt-BR',{day:'numeric',month:'long'})+'.':'Nada marcado nessa semana.'}</div>`);
+ modal(`<div class="bigic">${WK[w][1]}</div><div class="sm2">${done?'Você atravessou':'Semana '+(w+1)}</div><b>${WK[w][0]}</b><div class="pc">${x.p}%</div>${S.habits.map(h=>{const p=score(a,b,[h]);return p.n?line(icOf(h)+' '+esc(h.name),p.v+' de '+p.n,p.p):''}).join('')}`);
+}
+function showMonth(t=turn(),done){
+ const x=score(dayAt(0,t),dayAt(27,t)),left=27-dayIx()%28;
+ modal(`<div class="sm2">${done?'Trilha completa':'Sua trilha até agora'}</div><div class="pc">${x.n?x.p+'%':'Começando'}</div>${WK.map(([n,ic],w)=>{const p=score(dayAt(w*7,t),dayAt(w*7+6,t));return line(ic+' '+n,p.n?p.p+'%':'a caminho',p.p)}).join('')}<div class="rw">${done?'🎁 Recompensa: chapéu novo na próxima trilha':`🎁 No fim da trilha: chapéu novo<div class="sm2">${left?(left===1?'Falta 1 dia':'Faltam '+left+' dias'):'É hoje!'}</div>`}</div>`);
+}
+// Ao entrar numa semana nova, mostra o resumo da que passou
+async function milestone(){const w=Math.floor(dayIx()/7);if((S.wkSeen??-1)>=w)return;const p=w-1;S.wkSeen=w;await save(S);if(p<0||pop)return;const t=Math.floor(p/4);if(p%4===3)showMonth(t,true);else if(score(dayAt(p%4*7,t),dayAt(p%4*7+6,t)).n)showWeek(p%4,t,true)}
+
 function mes(){
- const h=S.habits[sel=Math.min(sel,S.habits.length-1)],y=month.getFullYear(),m=month.getMonth();
- let cells='',ok=0,no=0;
- if(h){for(let i=0;i<new Date(y,m,1).getDay();i++)cells+='<span></span>';
-  for(let n=1;n<=new Date(y,m+1,0).getDate();n++){const d=new Date(y,m,n),s=status(h,d);if(s==='v')ok++;if(s==='x')no++;cells+=`<button data-a="day" data-d="${iso(d)}"><div class="${s==='x'?'r':s} ${iso(d)===today()?'now':''}">${n}</div></button>`}}
+ sel=Math.min(sel,S.habits.length-1);const h=S.habits[sel],y=month.getFullYear(),m=month.getMonth(),hs=h?[h]:S.habits;let cells='';
+ for(let i=0;i<new Date(y,m,1).getDay();i++)cells+='<span></span>';
+ for(let n=1;n<=new Date(y,m+1,0).getDate();n++){const d=new Date(y,m,n),l=hs.map(x=>status(x,d)),v=l.includes('v'),x=l.includes('x'),c=v&&x?'p':v?'v':x?'r':l.includes('f')&&!l.includes('')?'f':'',cls=`${c} ${iso(d)===today()?'now':''}`;cells+=h?`<button data-a="day" data-d="${iso(d)}"><div class="${cls}">${n}</div></button>`:`<div class="${cls}">${n}</div>`}
+ const t=score(new Date(y,m,1,12),new Date(y,m+1,0,12),hs);
  return `<div class="row"><button class="x" data-a="mon" data-n="-1" aria-label="mês anterior">‹</button><h1 class="grow" style="text-align:center">${month.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h1><button class="x" data-a="mon" data-n="1" aria-label="próximo mês">›</button></div>
- <div class="chips">${S.habits.map((x,i)=>`<button class="${i===sel?'on':''}" data-a="sel" data-n="${i}">${esc(x.name)}</button>`).join('')}<button data-a="newh">+ hábito</button></div>
- ${h?`<div class="card"><div class="cal">${[...'DSTQQSS'].map(c=>`<div class="hd">${c}</div>`).join('')}${cells}</div><div class="sm" style="text-align:center;margin-top:10px">Verde: fiz. Vermelho: não fiz. Toque num dia para corrigir.</div></div>
- <div class="card done" style="text-align:center">Feitos: ${ok} · Não feitos: ${no}</div>
- <h2>Editar hábito</h2><div class="card"><input class="field" data-f="hname" value="${esc(h.name)}" aria-label="nome"><input class="field" data-f="hmin" value="${esc(h.min)}" placeholder="Versão mínima (ex.: 2 páginas)"><textarea class="field" data-f="hwhy" placeholder="Por que eu quero isso?">${esc(h.why)}</textarea>
- <div class="sm" style="margin-top:10px">Dias da semana (o resto é folga)</div><div class="days">${[...'DSTQQSS'].map((c,i)=>`<button class="${h.days.includes(i)?'on':''}" data-a="wd" data-n="${i}">${c}</button>`).join('')}</div>
- <label class="add" style="text-align:center">${h.photo?'Trocar foto':'Escolher foto que me anima'}<input type="file" accept="image/*" data-f="photo" hidden></label>${h.photo?`<img class="ph" src="${h.photo}" alt="">`:''}<button class="add" data-a="delh">Apagar este hábito</button></div>`:''}`;
+ <div class="chips">${S.habits.map((x,i)=>`<button class="${i===sel?'on':''}" data-a="sel" data-n="${i}">${icOf(x)} ${esc(x.name)}</button>`).join('')}${S.habits.length>1?`<button class="${sel<0?'on':''}" data-a="sel" data-n="-1">Todos</button>`:''}</div>
+ <div class="card"><div class="cal">${[...'DSTQQSS'].map(c=>`<div class="hd">${c}</div>`).join('')}${cells}</div></div>
+ <div class="card row"><div class="pc">${t.n?t.p+'%':'–'}</div><div class="grow">${t.v} ${t.v===1?'feito':'feitos'}, ${t.x} não ${t.x===1?'feito':'feitos'}<div class="sm">${h?'Verde: fiz. Vermelho: não fiz. Toque num dia para corrigir.':'Verde: fiz tudo. Dourado: fiz parte. Vermelho: não fiz.'}</div></div></div>`;
+}
+function editor(h){
+ return `<div class="row"><button class="x" data-a="edx" aria-label="voltar">‹</button><h1 class="grow">Editar hábito</h1></div><div class="card"><input class="field" data-f="hname" value="${esc(h.name)}" aria-label="nome"><input class="field" data-f="hmin" value="${esc(h.min)}" placeholder="Versão mínima (ex.: 2 páginas)"><textarea class="field" data-f="hwhy" placeholder="Por que eu quero isso?">${esc(h.why)}</textarea>
+ <div class="sm" style="margin-top:14px">Dias da semana (o resto é folga)</div><div class="days">${[...'DSTQQSS'].map((c,i)=>`<button class="${h.days.includes(i)?'on':''}" data-a="wd" data-n="${i}">${c}</button>`).join('')}</div>
+ <div class="sm" style="margin-top:14px">O que nasce na trilha quando você faz</div><div class="chips">${['🌸 árvore','🪨 pedras','💧 laguinho','🏮 lamparina','🌷 flores'].map((t,i)=>`<button class="${elOf(h)===i?'on':''}" data-a="el" data-n="${i}">${t}</button>`).join('')}</div>
+ <label class="add" style="text-align:center">${h.photo?'Trocar foto':'Escolher foto que me anima'}<input type="file" accept="image/*" data-f="photo" hidden></label>${h.photo?`<img class="ph" src="${h.photo}" alt="">`:''}<button class="add" data-a="delh">Apagar este hábito</button></div><button class="go" style="width:100%" data-a="edx">Pronto</button>`;
 }
 function fluxo(){
  const cur=current();
@@ -47,17 +90,19 @@ let pop='',polling=0,peekN=-1;
 const daysTxt=ds=>{const k=[...ds].sort().join('');return k==='0123456'?'todos os dias':k==='12345'?'segunda a sexta':k?[...k].map(i=>['dom','seg','ter','qua','qui','sex','sáb'][i]).join(', '):'nenhum dia'};
 const saveUrl=()=>GH+'issues/new?title='+encodeURIComponent('Horários do Trilha')+'&body='+encodeURIComponent(sched(S)||'nenhum');
 const synced=()=>(S.synced??DEF)===sched(S);
-function timeRow(icon,name,sub,t,k){return `<div class="card row"><div class="ic">${icon}</div><div class="grow"><b>${esc(name)}</b><div class="sm">${esc(sub)}</div></div>${t?`<input class="time" type="time" data-f="atime" data-i="${k}" value="${esc(t)}" aria-label="horário de ${esc(name)}">`:''}<button class="sw ${t?'on':''}" role="switch" aria-checked="${!!t}" data-a="aon" data-i="${k}" aria-label="aviso de ${esc(name)}"><i></i></button></div>`}
+function timeRow(icon,name,sub,t,k){return `<div class="card row"><div class="ic">${icon}</div><button class="grow lt" ${k==='night'?'disabled':`data-a="edit" data-i="${k}"`}><b>${esc(name)}</b><div class="sm">${esc(sub)}</div></button>${t?`<input class="time" type="time" data-f="atime" data-i="${k}" value="${esc(t)}" aria-label="horário de ${esc(name)}">`:''}<button class="sw ${t?'on':''}" role="switch" aria-checked="${!!t}" data-a="aon" data-i="${k}" aria-label="aviso de ${esc(name)}"><i></i></button></div>`}
 function ajustes(){
- const perm=typeof Notification!=='undefined'&&Notification.permission==='granted',on=S.push&&perm,d=new Date();
- return `<h1>Avisos</h1><div class="sm">Escolha a hora de cada um.</div><div style="height:12px"></div>
+ const perm=typeof Notification!=='undefined'&&Notification.permission==='granted',on=S.push&&perm,d=new Date(),eh=S.habits.find(h=>h.id===ed);
+ if(eh)return editor(eh);
+ return `<h1>Meus hábitos</h1><div class="sm">Toque no nome para editar. Na hora, para mudar o aviso.</div><div style="height:12px"></div>
  ${!on?'<div class="card big"><div>Receba uma mensagem na hora de cada hábito</div><b>Avisos desligados</b><button class="go" data-a="push">Ativar avisos</button></div>'
  :S.pushOk?'':`<div class="card big"><div>Falta uma ligação</div><b>Só uma vez, em 3 passos</b></div>
  <div class="card"><b>1. Copie o código</b><button class="add" data-a="copy">Copiar código</button><div class="sm how">É uma senha do seu aviso. Não mande para ninguém.</div></div>
  <div class="card"><b>2. Cole no GitHub</b><a class="add ln" href="${GH}settings/secrets/actions/new" target="_blank" rel="noopener">Abrir a página certa</a><div class="how">Em <b>Name</b>, escreva <b>PUSH_CONFIG</b>. Em <b>Secret</b>, cole o código. Toque em <b>Add secret</b>.</div></div>
  <div class="card"><b>3. Volte aqui</b><button class="add" data-a="pok">Pronto, já colei</button></div>`}
  ${synced()?'':`<div class="card big"><div>Você mudou os horários</div><b>${polling?'Conferindo...':'Falta salvar'}</b><a class="go ln" data-a="sync" href="${esc(saveUrl())}" target="_blank" rel="noopener">Salvar horários</a><div style="margin-top:12px;font-size:13px">Na página que abrir, toque no botão verde e volte aqui.</div></div>`}
- ${S.habits.map(h=>timeRow(kindOf(S,h,d)[1],h.name,daysTxt(h.days),timeOf(S,h),h.id)).join('')}
+ ${S.habits.map(h=>timeRow(kindOf(S,h,d)[1],h.name,daysTxt(h.days)+' · '+EL[elOf(h)],timeOf(S,h),h.id)).join('')}
+ <button class="add" data-a="newh" style="margin:0 0 12px">+ novo hábito</button>
  ${timeRow('🌙','Lembrete da noite','só o que faltou marcar',nightOf(S),'night')}
  ${on&&S.pushOk&&synced()?'<div class="card done" style="text-align:center">Horários salvos ✓</div>':''}
  ${S.habits.length?'<button class="add" data-a="peek">Ver uma mensagem de exemplo</button>':''}
@@ -92,6 +137,7 @@ const WEEK=['D','A','C','B','C','A','L'],SHORT={A:'A',B:'B',C:'cam.',L:'livre',D
 const DIET=[['Café da manhã','Ovo com pão e fruta, ou iogurte com fruta e aveia.'],['Lanche da manhã, se der fome','Uma fruta ou um iogurte.'],['Almoço','Meio prato de salada e legumes, 1/4 de arroz e feijão, 1/4 de proteína. Não pular.'],['Lanche da tarde','Fruta com um punhado de amendoim, iogurte, ou pão com queijo ou frango.'],['Jantar','Igual ao almoço, ou omelete com salada.'],['Fome à noite','Iogurte, leite ou fruta.']];
 let openEx='';
 function migrate(){
+ S.trail??=iso(monday(new Date()));
  if(S.fit)return;
  let h=S.habits.find(x=>/^trein/i.test(x.name));
  if(!h){h=habit('Treino','5 minutos',[1,2,3,4,5]);S.habits.push(h)}
@@ -134,8 +180,10 @@ function treino(){
  <h2>Alimentação</h2>${DIET.map(([t,x])=>`<details class="card"><summary>${t}</summary><div class="how">${x}</div></details>`).join('')}`;
 }
 function render(){
- $.innerHTML={hoje,treino,mes,fluxo,ajustes}[tab]();
- document.getElementById('nav').innerHTML=[['hoje','Hoje'],['treino','Treino'],['mes','Mês'],['fluxo','Fluxo'],['ajustes','Avisos']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab" data-n="${k}">${n}</button>`).join('');
+ const t=tab==='trilha',b=document.body;b.classList.toggle('na-trilha',t);
+ if(!t)$.innerHTML={treino,mes,fluxo,ajustes}[tab]();else if(!document.getElementById('card'))$.innerHTML=trilha();
+ if(t){start3d();trailUI()}feed();window.Trilha3D?.pausa?.(!t);
+ document.getElementById('nav').innerHTML=[['trilha','Trilha'],['mes','Mês'],['treino','Treino'],['ajustes','Ajustes']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab" data-n="${k}">${n}</button>`).join('');
 }
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function push(){
@@ -150,10 +198,17 @@ async function push(){
 function shrink(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);res(c.toDataURL('image/jpeg',.75))};i.onerror=rej;i.src=URL.createObjectURL(file)})}
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-a]');if(!el)return;
- const {a,s,i,n,d}=el.dataset,st=S.steps.find(x=>x.id===s),h=S.habits[sel];
- if(a==='tab'){tab=n;window.scrollTo(0,0)}
+ const {a,s,i,n,d}=el.dataset,st=S.steps.find(x=>x.id===s),h=S.habits.find(x=>x.id===ed);
+ if(a==='tab'){tab=n;ed='';look=-1;listOpen=ready===3;window.Trilha3D?.lista?.(false);window.Trilha3D?.hoje?.();window.scrollTo(0,0)}
  else if(a==='sub'){const x=st.subs.find(x=>x.id===i);x.ok=!x.ok}
- else if(a==='hab'){const x=S.habits.find(x=>x.id===i);x.done[today()]?delete x.done[today()]:x.done[today()]=1}
+ else if(a==='hab'){const x=S.habits.find(x=>x.id===i);if(x.done[today()])delete x.done[today()];else{x.done[today()]=1;look=-1;window.Trilha3D?.hoje?.();if(ready===2)setTimeout(()=>setList(false),250)}}
+ else if(a==='lista')return setList(!listOpen);
+ else if(a==='alto')return Trilha3D.alto(!farV);
+ else if(a==='volta'){look=-1;Trilha3D.hoje();return trailUI()}
+ else if(a==='mes3')return showMonth();
+ else if(a==='edit'){ed=i;window.scrollTo(0,0)}
+ else if(a==='edx'){ed='';window.scrollTo(0,0)}
+ else if(a==='el')h.el=+n;
  else if(a==='fdone'||a==='rest'){let x=fitHabit();if(!x){x=habit('Treino','5 minutos',[1,2,3,4,5]);S.fit.hid=x.id;S.habits.push(x)}
   const t=today();x.rest=x.rest||{};if(a==='fdone')x.done[t]?delete x.done[t]:x.done[t]=1;else if(x.rest[t])delete x.rest[t];else{x.rest[t]=1;delete x.done[t]}}
  else if(a==='pain'){const l=dayLog();l.pain=l.pain===+n?undefined:+n;const x=fitHabit();if(!l.pain&&x?.rest)delete x.rest[today()]}
@@ -165,10 +220,10 @@ document.addEventListener('click',async e=>{
  else if(a==='min')min5=true;
  else if(a==='sel')sel=+n;
  else if(a==='mon')month=new Date(month.getFullYear(),month.getMonth()+ +n,1);
- else if(a==='day'){if(d>today())return;if(h.done[d])delete h.done[d];else{h.done[d]=1}if(d<h.since)h.since=d}
+ else if(a==='day'){const h=S.habits[sel];if(d>today())return;if(h.done[d])delete h.done[d];else{h.done[d]=1}if(d<h.since)h.since=d}
  else if(a==='wd'){const k=+n;h.days=h.days.includes(k)?h.days.filter(x=>x!==k):[...h.days,k]}
- else if(a==='newh'){S.habits.push(habit('Novo hábito','',[0,1,2,3,4,5,6]));sel=S.habits.length-1}
- else if(a==='delh'){if(!confirm('Apagar o hábito e o histórico dele?'))return;S.habits.splice(sel,1);sel=0}
+ else if(a==='newh'){S.habits.push(habit('Novo hábito','',[0,1,2,3,4,5,6]));ed=S.habits[S.habits.length-1].id;tab='ajustes';window.scrollTo(0,0)}
+ else if(a==='delh'){if(!confirm('Apagar o hábito e o histórico dele?'))return;S.habits=S.habits.filter(x=>x!==h);ed='';sel=0}
  else if(a==='news')S.steps.push(step('Nova etapa',['Nova subtarefa']));
  else if(a==='newx')st.subs.push({id:id(),t:'Nova subtarefa',ok:false});
  else if(a==='delx')st.subs=st.subs.filter(x=>x.id!==i);
@@ -179,29 +234,29 @@ document.addEventListener('click',async e=>{
  else if(a==='aon'){if(i==='night')S.night=nightOf(S)?'':'21:00';else{const x=S.habits.find(x=>x.id===i);x.time=timeOf(S,x)?'':'20:00'}}
  else if(a==='sync'){S.waiting=1;save(S);return}
  else if(a==='peek'){peekN=(peekN+1)%S.habits.length;return openPop(S.habits[peekN].id)}
- else if(a==='popx')return openPop('');
+ else if(a==='popx'){if(!pop){document.getElementById('pop').innerHTML='';return}return openPop('')}
  else if(a==='poptr'){openPop('');tab='treino';window.scrollTo(0,0)}
  else if(a==='popok'){S.habits.find(x=>x.id===pop).done[today()]=1;popup()}
  else if(a==='redo'){if(!confirm('Isso cria um código novo, e você terá que colar de novo no GitHub. Continuar?'))return;try{await push()}catch(err){alert('Não deu para ativar: '+err.message)}}
  else if(a==='test'){const r=await navigator.serviceWorker.ready;notify(r,S).catch(()=>alert('Ative os avisos primeiro.'));return}
  else if(a==='bk'){await navigator.clipboard.writeText(JSON.stringify({...S,push:'',pushOk:false}));alert('Backup copiado.');return}
- else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo='';if(x.time&&!/^\d\d:\d\d$/.test(x.time))delete x.time});if(v.night&&!/^\d\d:\d\d$/.test(v.night))delete v.night;if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push,pushOk:S.pushOk,synced:S.synced,waiting:0};migrate()}catch{return alert('Backup inválido.')}}
+ else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo='';if(x.time&&!/^\d\d:\d\d$/.test(x.time))delete x.time});if(v.trail&&!/^\d{4}-\d\d-\d\d$/.test(v.trail))delete v.trail;v.habits.forEach(x=>{if(![0,1,2,3,4].includes(x.el))delete x.el});if(v.night&&!/^\d\d:\d\d$/.test(v.night))delete v.night;if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push,pushOk:S.pushOk,synced:S.synced,waiting:0};migrate()}catch{return alert('Backup inválido.')}}
  await save(S);render();
 });
 document.addEventListener('input',e=>{
  const {f,s,i}=e.target.dataset,v=e.target.value;if(!f||f==='photo'||f==='atime')return;
  if(f==='fset'){const l=dayLog();(l.sets[s]=l.sets[s]||[])[+i]=v;save(S);return}
- const st=S.steps.find(x=>x.id===s),h=S.habits[sel];
+ const st=S.steps.find(x=>x.id===s),h=S.habits.find(x=>x.id===ed);
  if(f==='step')st.name=v;else if(f==='sub')st.subs.find(x=>x.id===i).t=v;else if(f[0]==='h')h[f.slice(1)]=v;else S[f]=v;
  save(S);
 });
 document.addEventListener('change',async e=>{
  if(e.target.dataset.f==='atime'){const v=e.target.value,k=e.target.dataset.i;if(/^\d\d:\d\d$/.test(v)){if(k==='night')S.night=v;else S.habits.find(x=>x.id===k).time=v;await save(S)}render()}
- else if(e.target.dataset.f==='photo'&&e.target.files[0]){S.habits[sel].photo=await shrink(e.target.files[0]);await save(S);render()}
+ else if(e.target.dataset.f==='photo'&&e.target.files[0]){S.habits.find(x=>x.id===ed).photo=await shrink(e.target.files[0]);await save(S);render()}
  else if(e.target.dataset.f==='hname')render();
 });
-load().then(v=>{S=v||fresh();migrate();save(S);render();const q=location.hash.match(/^#aviso=(.+)$/);if(q){history.replaceState(null,'','./');openPop(decodeURIComponent(q[1]))}check(S.waiting?12:1)});
-async function refresh(){S=(await load())||S;render();if(pop)popup()}
+load().then(v=>{S=v||fresh();migrate();save(S);render();const q=location.hash.match(/^#aviso=(.+)$/);if(q){history.replaceState(null,'','./');openPop(decodeURIComponent(q[1]))}else milestone();check(S.waiting?12:1)});
+async function refresh(){S=(await load())||S;render();if(pop)popup();else milestone()}
 navigator.serviceWorker?.addEventListener('message',async e=>{await refresh();if(e.data.aviso)openPop(e.data.aviso)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)refresh().then(()=>check(S.waiting?12:1))});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');

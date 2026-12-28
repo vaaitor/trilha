@@ -51,4 +51,4 @@ function messages(S,slot,d=new Date()){
  if(!out.length)out.push(mine.length||(all.length&&!open.length)?{title:'✅ '+(mine.length===1?mine[0].name:'Seu dia'),body:pick(PRAISE,d),tag:'dia'}:all.length?{title:'Trilha',body:'Falta marcar hoje: '+open.map(h=>h.name).join(', ')+'.',tag:'dia'}:{title:'😌 Hoje é folga',body:'Descansar também faz parte.',tag:'dia'});
  return out;
 }
-const notify=(reg,S,slot)=>Promise.all(messages(S,slot).map(({title,...o})=>reg.showNotification(title,{...o,icon:'icon-192.png'})));
+const notify=(reg,S,slot)=>Promise.all(messages(S,slot).map(({title,...o})=>reg.showNotification(title,{...o,icon:'icone-192.png'})));
