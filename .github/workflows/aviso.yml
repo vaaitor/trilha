@@ -1,17 +1,36 @@
-name: Aviso diário
+name: Avisos
 on:
   schedule:
-    - cron: '53 10 * * *' # 7h53 no horário de Brasília
-    - cron: '53 22 * * *' # 19h53 no horário de Brasília
+    - cron: '7,37 * * * *'
   workflow_dispatch:
+    inputs:
+      teste:
+        description: Mandar um aviso de teste agora
+        type: boolean
+        default: true
 permissions:
   contents: read
+concurrency:
+  group: avisos-${{ inputs.teste && 'teste' || 'dia' }}
 jobs:
   enviar:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: npm install --no-save web-push@3
+      - uses: actions/cache/restore@v4
+        with:
+          path: .estado
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+      - run: npm install --no-save --no-audit --no-fund web-push@3
       - run: node send.js
         env:
           PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TESTE: ${{ inputs.teste }}
+      - uses: actions/cache/save@v4
+        if: always() && !inputs.teste && hashFiles('.estado') != ''
+        with:
+          path: .estado
+          key: estado-${{ github.run_id }}

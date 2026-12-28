@@ -2,7 +2,7 @@ let S,tab='hoje',sel=0,month=new Date(),min5=false;
 const $=document.getElementById('app'),today=()=>iso(new Date());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const id=()=>Math.random().toString(36).slice(2,9);
-const habit=(name,min,days)=>({id:id(),name,min,why:'',days,since:today(),done:{},photo:''});
+const habit=(name,min,days)=>({id:id(),name,min,why:'',days,since:today(),done:{},photo:'',time:'20:00'});
 const step=(name,subs)=>({id:id(),name,subs:subs.map(t=>({id:id(),t,ok:false}))});
 const fresh=()=>({start:'Eu hoje',goal:'Minha meta: ganhar mais dinheiro e viver melhor',review:'',
  habits:[habit('Treinar','5 minutos',[1,2,3,4,5]),habit('Ler','2 páginas',[0,1,2,3,4,5,6])],
@@ -42,18 +42,48 @@ function fluxo(){
  <button class="add" data-a="newx" data-s="${s.id}">+ subtarefa</button></div></div><div class="arrow">↓</div>`}).join('')}
  <button class="add" data-a="news" style="margin:0 0 10px">+ etapa</button><div class="node goal">${ta('goal',S.goal)}</div>`;
 }
-const GH='https://github.com/vaaitor/trilha/';
+const GH='https://github.com/vaaitor/trilha/',DEF='08:00 12345\n20:00 0123456\n21:00 0123456';
+let pop='',polling=0,peekN=-1;
+const daysTxt=ds=>{const k=[...ds].sort().join('');return k==='0123456'?'todos os dias':k==='12345'?'segunda a sexta':k?[...k].map(i=>['dom','seg','ter','qua','qui','sex','sáb'][i]).join(', '):'nenhum dia'};
+const saveUrl=()=>GH+'issues/new?title='+encodeURIComponent('Horários do Trilha')+'&body='+encodeURIComponent(sched(S)||'nenhum');
+const synced=()=>(S.synced??DEF)===sched(S);
+function timeRow(icon,name,sub,t,k){return `<div class="card row"><div class="ic">${icon}</div><div class="grow"><b>${esc(name)}</b><div class="sm">${esc(sub)}</div></div>${t?`<input class="time" type="time" data-f="atime" data-i="${k}" value="${esc(t)}" aria-label="horário de ${esc(name)}">`:''}<button class="sw ${t?'on':''}" role="switch" aria-checked="${!!t}" data-a="aon" data-i="${k}" aria-label="aviso de ${esc(name)}"><i></i></button></div>`}
 function ajustes(){
- const perm=typeof Notification!=='undefined'&&Notification.permission==='granted',on=S.push&&perm;
- return `<h1>Avisos</h1><div class="sm">De manhã, o que tem para hoje. À noite, o que falta marcar. Um aviso para cada hábito.</div><div style="height:12px"></div>
- ${!on?'<div class="card big"><div>Receba avisos do treino, da leitura e do que você criar</div><b>Avisos desligados</b><button class="go" data-a="push">Ativar avisos</button></div>'
- :S.pushOk?`<div class="card big"><div>Por volta das 8h e das 20h</div><b>Avisos ligados ✓</b><button class="go" data-a="test">Testar neste celular</button></div>
- <details class="card"><summary>Configuração</summary><div class="sm how">Só mexa aqui se os avisos pararem de chegar.</div><a class="add ln" href="${GH}actions/workflows/aviso.yml" target="_blank" rel="noopener">Enviar um aviso pelo GitHub</a><button class="add" data-a="redo">Refazer a ligação</button></details>`
- :`<div class="card big"><div>Falta ligar ao GitHub</div><b>Só uma vez, em 3 passos</b><div style="font-size:13px">É ele que manda o aviso com o app fechado.</div></div>
+ const perm=typeof Notification!=='undefined'&&Notification.permission==='granted',on=S.push&&perm,d=new Date();
+ return `<h1>Avisos</h1><div class="sm">Escolha a hora de cada um.</div><div style="height:12px"></div>
+ ${!on?'<div class="card big"><div>Receba uma mensagem na hora de cada hábito</div><b>Avisos desligados</b><button class="go" data-a="push">Ativar avisos</button></div>'
+ :S.pushOk?'':`<div class="card big"><div>Falta uma ligação</div><b>Só uma vez, em 3 passos</b></div>
  <div class="card"><b>1. Copie o código</b><button class="add" data-a="copy">Copiar código</button><div class="sm how">É uma senha do seu aviso. Não mande para ninguém.</div></div>
  <div class="card"><b>2. Cole no GitHub</b><a class="add ln" href="${GH}settings/secrets/actions/new" target="_blank" rel="noopener">Abrir a página certa</a><div class="how">Em <b>Name</b>, escreva <b>PUSH_CONFIG</b>. Em <b>Secret</b>, cole o código. Toque em <b>Add secret</b>.</div></div>
  <div class="card"><b>3. Volte aqui</b><button class="add" data-a="pok">Pronto, já colei</button></div>`}
- <h2>Backup</h2><div class="card"><button class="add" data-a="bk">Copiar backup</button><textarea class="field" id="bk" rows="3" placeholder="Para restaurar, cole o backup aqui"></textarea><button class="add" data-a="rs">Restaurar</button></div>`;
+ ${synced()?'':`<div class="card big"><div>Você mudou os horários</div><b>${polling?'Conferindo...':'Falta salvar'}</b><a class="go ln" data-a="sync" href="${esc(saveUrl())}" target="_blank" rel="noopener">Salvar horários</a><div style="margin-top:12px;font-size:13px">Na página que abrir, toque no botão verde e volte aqui.</div></div>`}
+ ${S.habits.map(h=>timeRow(kindOf(S,h,d)[1],h.name,daysTxt(h.days),timeOf(S,h),h.id)).join('')}
+ ${timeRow('🌙','Lembrete da noite','só o que faltou marcar',nightOf(S),'night')}
+ ${on&&S.pushOk&&synced()?'<div class="card done" style="text-align:center">Horários salvos ✓</div>':''}
+ ${S.habits.length?'<button class="add" data-a="peek">Ver uma mensagem de exemplo</button>':''}
+ <details class="card" style="margin-top:18px"><summary>Mais opções</summary>
+ ${on&&S.pushOk?`<button class="add" data-a="test">Mostrar os avisos de hoje agora</button><a class="add ln" href="${GH}actions/workflows/aviso.yml" target="_blank" rel="noopener">Testar o envio de verdade</a><button class="add" data-a="redo">Refazer a ligação</button>`:''}
+ <div class="how"><b>Cópia de segurança</b></div><button class="add" data-a="bk">Copiar backup</button><textarea class="field" id="bk" rows="3" placeholder="Para restaurar, cole o backup aqui"></textarea><button class="add" data-a="rs">Restaurar</button></details>`;
+}
+function popup(){
+ const h=S.habits.find(h=>h.id===pop),el=document.getElementById('pop')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'pop'}));
+ if(!h){el.innerHTML='';return}
+ const m=msgFor(S,h),done=h.done[today()],fit=h.id===S.fit.hid;
+ el.innerHTML=`<div class="veil"><div class="box" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><div class="bigic">${m.icon}</div><div class="sm2">${esc(m.title)}</div><b>${esc(m.text)}</b>${m.min?`<div class="sm2">Mínimo: ${esc(m.min)}</div>`:''}${h.photo?`<img class="ph" src="${h.photo}" alt="">`:''}
+ ${done?'<div class="go" style="margin-top:18px">Feito hoje ✓</div>':due(h)?`<button class="go" style="margin-top:18px" data-a="popok">${fit?'Já treinei':'Já fiz'}</button>`:''}${fit?'<button class="popx" data-a="poptr">Ver o treino</button>':''}<button class="popx" data-a="popx">Fechar</button></div></div>`;
+}
+const openPop=id=>{pop=id||'';popup()};
+// Confere se o horário novo já foi salvo
+async function check(tries=1){
+ if(synced()||polling)return;
+ try{for(polling=tries;polling>0;polling--){
+  if(tries>1&&tab==='ajustes'&&polling===tries)render();
+  const x=await fetch('https://api.github.com/repos/vaaitor/trilha/contents/horarios.json',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+  if(x.ok){const j=await x.json();if(typeof j.s==='string'){S.synced=j.s;await save(S);if(synced())break}}
+  if(polling>1)await new Promise(r=>setTimeout(r,8000));
+ }}catch{}
+ polling=0;if(S.waiting){S.waiting=synced()?0:S.waiting;await save(S)}
+ if(tab==='ajustes')render();
 }
 // ---- Treino ----
 const EX={"ponte": {"n": "Ponte de glúteo", "q": "2 séries de 8", "s": 2, "ph": "8", "how": "Deite de costas, pés no chão. Contraia abdômen e bumbum, suba o quadril até alinhar com ombros e joelhos, segure 2 s e desça devagar. Não arqueie a lombar.", "l": [["M55,100 L100,100 L125,72 L140,104", "M55,100 L100,78 L128,72 L140,104"], ["M55,100 L90,104", "M55,100 L90,104"]], "h": [[40, 98], [40, 98]], "chair": 0}, "perd": {"n": "Perdigueiro", "q": "2 séries de 6 por lado", "s": 2, "ph": "6", "how": "De quatro, estique um braço e a perna oposta até a altura do tronco. Segure 2 s e volte, sem girar o quadril.", "l": [["M70,68 L120,68", "M70,68 L120,68"], ["M76,68 L76,104", "M76,68 L76,104"], ["M120,68 L126,104 L154,104", "M120,68 L126,104 L154,104"], ["M70,68 L68,86 L68,104", "M70,68 L50,67 L30,66"], ["M120,68 L118,104 L148,104", "M120,68 L150,68 L180,66"]], "h": [[55, 62], [55, 60]], "chair": 0}, "inseto": {"n": "Inseto morto", "q": "2 séries de 6 por lado", "s": 2, "ph": "6", "how": "De costas, desça devagar um braço e a perna oposta, soltando o ar. Se a lombar sair do chão, diminua o movimento.", "l": [["M65,100 L115,100", "M65,100 L115,100"], ["M65,100 L72,52", "M65,100 L72,52"], ["M115,100 L108,65 L140,65", "M115,100 L108,65 L140,65"], ["M65,100 L62,52", "M65,100 L18,90"], ["M115,100 L118,65 L150,65", "M115,100 L148,90 L180,96"]], "h": [[50, 97], [50, 97]], "chair": 0}, "lateral": {"n": "Prancha lateral de joelhos", "q": "2 vezes de 10 a 20 s por lado", "s": 2, "ph": "10", "how": "Cotovelo sob o ombro, joelhos dobrados. Suba o quadril até alinhar cabeça, quadril e joelhos e segure respirando.", "l": [["M70,104 L50,104 L50,76 L100,101 L135,104 L152,86", "M70,104 L50,104 L50,76 L96,87 L136,104 L160,94"]], "h": [[37, 66], [37, 66]], "chair": 0}, "agacha": {"n": "Agachamento", "q": "3 séries de 12", "s": 3, "ph": "12", "how": "Leve o quadril para trás como se fosse sentar, peito aberto. Desça até onde as costas ficam retas e suba empurrando o chão.", "l": [["M112,105 L100,105 L100,80 L100,55 L100,26", "M112,105 L100,105 L120,81 L84,80 L102,52"], ["M100,28 L114,44 L128,36", "M102,54 L120,66 L138,54"]], "h": [[100, 13], [108, 39]], "chair": 0}, "flexao": {"n": "Flexão de joelhos", "q": "3 séries de 8 a 12", "s": 3, "ph": "8", "how": "Mãos um pouco mais abertas que os ombros, corpo reto da cabeça aos joelhos. Desça o peito e empurre.", "l": [["M160,86 L145,104 L108,87 L66,68", "M160,86 L145,104 L106,98 L62,90"], ["M66,68 L66,86 L66,104", "M62,90 L84,86 L66,104"]], "h": [[51, 62], [47, 86]], "chair": 0}, "remada": {"n": "Remada com mochila", "q": "3 séries de 12 por lado", "s": 3, "ph": "12", "how": "Apoie uma mão e um joelho numa cadeira firme, costas retas. Puxe a mochila, com pouco peso, levando o cotovelo ao quadril.", "l": [["M75,50 L125,52", "M75,50 L125,52"], ["M75,50 L68,66 L65,80", "M75,50 L68,66 L65,80"], ["M125,52 L108,80 L138,80", "M125,52 L108,80 L138,80"], ["M125,52 L140,78 L140,105", "M125,52 L140,78 L140,105"], ["M80,50 L80,72 L80,90", "M80,50 L104,42 L94,62"]], "h": [[61, 45], [61, 45]], "chair": 1}, "prancha": {"n": "Prancha", "q": "3 vezes de 20 a 30 s", "s": 3, "ph": "20", "how": "Antebraços e pontas dos pés no chão, corpo reto. Pare se o quadril cair ou a lombar doer.", "l": [["M42,104 L62,104 L62,80 L110,90 L160,104", "M42,104 L62,104 L62,80 L110,88 L160,104"]], "h": [[47, 74], [47, 74]], "chair": 0}};
@@ -146,24 +176,33 @@ document.addEventListener('click',async e=>{
  else if(a==='push'){try{await push()}catch(err){alert('Não deu para ativar: '+err.message)}}
  else if(a==='copy'){await navigator.clipboard.writeText(S.push||'');el.textContent='Copiado ✓';return}
  else if(a==='pok')S.pushOk=true;
+ else if(a==='aon'){if(i==='night')S.night=nightOf(S)?'':'21:00';else{const x=S.habits.find(x=>x.id===i);x.time=timeOf(S,x)?'':'20:00'}}
+ else if(a==='sync'){S.waiting=1;save(S);return}
+ else if(a==='peek'){peekN=(peekN+1)%S.habits.length;return openPop(S.habits[peekN].id)}
+ else if(a==='popx')return openPop('');
+ else if(a==='poptr'){openPop('');tab='treino';window.scrollTo(0,0)}
+ else if(a==='popok'){S.habits.find(x=>x.id===pop).done[today()]=1;popup()}
  else if(a==='redo'){if(!confirm('Isso cria um código novo, e você terá que colar de novo no GitHub. Continuar?'))return;try{await push()}catch(err){alert('Não deu para ativar: '+err.message)}}
  else if(a==='test'){const r=await navigator.serviceWorker.ready;notify(r,S).catch(()=>alert('Ative os avisos primeiro.'));return}
  else if(a==='bk'){await navigator.clipboard.writeText(JSON.stringify({...S,push:'',pushOk:false}));alert('Backup copiado.');return}
- else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo=''});if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push,pushOk:S.pushOk};migrate()}catch{return alert('Backup inválido.')}}
+ else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo='';if(x.time&&!/^\d\d:\d\d$/.test(x.time))delete x.time});if(v.night&&!/^\d\d:\d\d$/.test(v.night))delete v.night;if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push,pushOk:S.pushOk,synced:S.synced,waiting:0};migrate()}catch{return alert('Backup inválido.')}}
  await save(S);render();
 });
 document.addEventListener('input',e=>{
- const {f,s,i}=e.target.dataset,v=e.target.value;if(!f||f==='photo')return;
+ const {f,s,i}=e.target.dataset,v=e.target.value;if(!f||f==='photo'||f==='atime')return;
  if(f==='fset'){const l=dayLog();(l.sets[s]=l.sets[s]||[])[+i]=v;save(S);return}
  const st=S.steps.find(x=>x.id===s),h=S.habits[sel];
  if(f==='step')st.name=v;else if(f==='sub')st.subs.find(x=>x.id===i).t=v;else if(f[0]==='h')h[f.slice(1)]=v;else S[f]=v;
  save(S);
 });
 document.addEventListener('change',async e=>{
- if(e.target.dataset.f==='photo'&&e.target.files[0]){S.habits[sel].photo=await shrink(e.target.files[0]);await save(S);render()}
+ if(e.target.dataset.f==='atime'){const v=e.target.value,k=e.target.dataset.i;if(/^\d\d:\d\d$/.test(v)){if(k==='night')S.night=v;else S.habits.find(x=>x.id===k).time=v;await save(S)}render()}
+ else if(e.target.dataset.f==='photo'&&e.target.files[0]){S.habits[sel].photo=await shrink(e.target.files[0]);await save(S);render()}
  else if(e.target.dataset.f==='hname')render();
 });
-load().then(v=>{S=v||fresh();migrate();save(S);render()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)render()});
+load().then(v=>{S=v||fresh();migrate();save(S);render();const q=location.hash.match(/^#aviso=(.+)$/);if(q){history.replaceState(null,'','./');openPop(decodeURIComponent(q[1]))}check(S.waiting?12:1)});
+async function refresh(){S=(await load())||S;render();if(pop)popup()}
+navigator.serviceWorker?.addEventListener('message',async e=>{await refresh();if(e.data.aviso)openPop(e.data.aviso)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)refresh().then(()=>check(S.waiting?12:1))});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();

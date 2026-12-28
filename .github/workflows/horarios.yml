@@ -1,0 +1,28 @@
+name: Salvar horários
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+  actions: write
+jobs:
+  salvar:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Horários do Trilha')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node salvar.js
+        env:
+          BODY: ${{ github.event.issue.body }}
+      - run: |
+          git config user.name trilha
+          git config user.email trilha@users.noreply.github.com
+          git add horarios.json
+          git commit -m "Novos horários"
+          git push
+          gh issue close "$NUM" --comment "Horários salvos. Pode voltar ao Trilha."
+          gh workflow run aviso.yml -f teste=false
+        env:
+          NUM: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
