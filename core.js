@@ -5,8 +5,8 @@ function idb(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('tri
 const load=()=>idb('readonly',s=>s.get('state'));
 const save=v=>idb('readwrite',s=>s.put(v,'state'));
 // 'v' feito, 'x' não feito, 'f' folga, '' ainda aberto ou antes de existir
-function status(h,d,today=new Date()){const k=iso(d);if(h.done[k])return 'v';if(k<h.since||k>iso(today))return '';if(!h.days.includes(d.getDay()))return 'f';return k===iso(today)?'':'x'}
-const due=(h,d=new Date())=>h.days.includes(d.getDay());
+function status(h,d,today=new Date()){const k=iso(d);if(h.done[k])return 'v';if(k<h.since||k>iso(today))return '';if(!h.days.includes(d.getDay())||h.rest?.[k])return 'f';return k===iso(today)?'':'x'}
+const due=(h,d=new Date())=>h.days.includes(d.getDay())&&!h.rest?.[iso(d)];
 function failedLast(h){for(let i=1;i<8;i++){const d=addDays(new Date(),-i);if(iso(d)<h.since)return false;const s=status(h,d);if(s==='v')return false;if(s==='x')return true}return false}
 function message(S){
  if(!S)return{title:'Trilha',body:'Hora de ver o seu dia.'};

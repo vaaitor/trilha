@@ -17,7 +17,7 @@ function hoje(){
  <div class="card big" style="margin-top:12px"><div>Seu próximo passo</div><b>${esc(sub?sub.t:'Adicione um passo no Fluxo')}</b>
  ${sub?`<button class="go" data-a="sub" data-s="${cur.id}" data-i="${sub.id}">Feito</button><div style="margin-top:12px;font-size:13px"><button data-a="min">${min5?'Vale só 5 minutos hoje. Comece agora.':'Dia difícil? Toque aqui'}</button></div>`:''}</div>
  ${failed.map(h=>`<div class="card alert"><b>Não falhe duas vezes:</b> ${esc(h.name)}${h.why?`<div>Seu porquê: ${esc(h.why)}</div>`:''}</div>`).join('')}
- <h2>Hábitos de hoje</h2>${list.map(h=>{const ok=h.done[today()];return `<div class="card"><div class="row"><button class="ck ${ok?'on':''}" data-a="hab" data-i="${h.id}" aria-label="marcar ${esc(h.name)}">${ok?'✓':''}</button><div class="grow"><b>${esc(h.name)}</b><div class="sm">${h.min?'mínimo: '+esc(h.min):''}</div></div></div>${h.photo?`<img class="ph" src="${h.photo}" alt="">`:''}</div>`}).join('')||'<div class="card sm">Hoje é folga.</div>'}
+ <h2>Hábitos de hoje</h2>${list.map(h=>{const ok=h.done[today()];return `<div class="card"><div class="row"><button class="ck ${ok?'on':''}" data-a="hab" data-i="${h.id}" aria-label="marcar ${esc(h.name)}">${ok?'✓':''}</button><div class="grow"><b>${esc(h.name)}</b><div class="sm">${h.min?'mínimo: '+esc(h.min):''}</div></div>${h.id===S.fit.hid?'<button class="lk" data-a="tab" data-n="treino">ver treino ›</button>':''}</div>${h.photo?`<img class="ph" src="${h.photo}" alt="">`:''}</div>`}).join('')||'<div class="card sm">Hoje é folga.</div>'}
  <h2>Sua semana</h2><div class="card"><div class="week">${[0,1,2,3,4,5,6].map(i=>{const x=addDays(mon,i),l=S.habits.map(h=>status(h,x)),c=l.includes('x')?'r':l.includes('v')&&S.habits.every(h=>!due(h,x)||h.done[iso(x)])?'v':'f';return `<div class="${c} ${iso(x)===today()?'now':''}">${'STQQSSD'[i]}</div>`}).join('')}</div></div>
  ${d.getDay()===0?`<h2>Revisão de domingo</h2><textarea class="field" data-f="review" placeholder="O que funcionou? Qual é o próximo passo?">${esc(S.review)}</textarea>`:''}`;
 }
@@ -47,9 +47,57 @@ function ajustes(){
  <button class="go" data-a="push">Ativar notificações</button><textarea class="field" id="code" rows="4" readonly placeholder="O código aparece aqui. Não mande para ninguém.">${esc(S.push||'')}</textarea><button class="add" data-a="copy">Copiar código</button><button class="add" data-a="test">Testar aviso agora</button></div>
  <h2>Backup</h2><div class="card"><button class="add" data-a="bk">Copiar backup</button><textarea class="field" id="bk" rows="3" placeholder="Para restaurar, cole o backup aqui"></textarea><button class="add" data-a="rs">Restaurar</button></div>`;
 }
+// ---- Treino ----
+const EX={"ponte": {"n": "Ponte de glúteo", "q": "2 séries de 8", "s": 2, "ph": "8", "how": "Deite de costas, pés no chão. Contraia abdômen e bumbum, suba o quadril até alinhar com ombros e joelhos, segure 2 s e desça devagar. Não arqueie a lombar.", "l": [["M55,100 L100,100 L125,72 L140,104", "M55,100 L100,78 L128,72 L140,104"], ["M55,100 L90,104", "M55,100 L90,104"]], "h": [[40, 98], [40, 98]], "chair": 0}, "perd": {"n": "Perdigueiro", "q": "2 séries de 6 por lado", "s": 2, "ph": "6", "how": "De quatro, estique um braço e a perna oposta até a altura do tronco. Segure 2 s e volte, sem girar o quadril.", "l": [["M70,68 L120,68", "M70,68 L120,68"], ["M76,68 L76,104", "M76,68 L76,104"], ["M120,68 L126,104 L154,104", "M120,68 L126,104 L154,104"], ["M70,68 L68,86 L68,104", "M70,68 L50,67 L30,66"], ["M120,68 L118,104 L148,104", "M120,68 L150,68 L180,66"]], "h": [[55, 62], [55, 60]], "chair": 0}, "inseto": {"n": "Inseto morto", "q": "2 séries de 6 por lado", "s": 2, "ph": "6", "how": "De costas, desça devagar um braço e a perna oposta, soltando o ar. Se a lombar sair do chão, diminua o movimento.", "l": [["M65,100 L115,100", "M65,100 L115,100"], ["M65,100 L72,52", "M65,100 L72,52"], ["M115,100 L108,65 L140,65", "M115,100 L108,65 L140,65"], ["M65,100 L62,52", "M65,100 L18,90"], ["M115,100 L118,65 L150,65", "M115,100 L148,90 L180,96"]], "h": [[50, 97], [50, 97]], "chair": 0}, "lateral": {"n": "Prancha lateral de joelhos", "q": "2 vezes de 10 a 20 s por lado", "s": 2, "ph": "10", "how": "Cotovelo sob o ombro, joelhos dobrados. Suba o quadril até alinhar cabeça, quadril e joelhos e segure respirando.", "l": [["M70,104 L50,104 L50,76 L100,101 L135,104 L152,86", "M70,104 L50,104 L50,76 L96,87 L136,104 L160,94"]], "h": [[37, 66], [37, 66]], "chair": 0}, "agacha": {"n": "Agachamento", "q": "3 séries de 12", "s": 3, "ph": "12", "how": "Leve o quadril para trás como se fosse sentar, peito aberto. Desça até onde as costas ficam retas e suba empurrando o chão.", "l": [["M112,105 L100,105 L100,80 L100,55 L100,26", "M112,105 L100,105 L120,81 L84,80 L102,52"], ["M100,28 L114,44 L128,36", "M102,54 L120,66 L138,54"]], "h": [[100, 13], [108, 39]], "chair": 0}, "flexao": {"n": "Flexão de joelhos", "q": "3 séries de 8 a 12", "s": 3, "ph": "8", "how": "Mãos um pouco mais abertas que os ombros, corpo reto da cabeça aos joelhos. Desça o peito e empurre.", "l": [["M160,86 L145,104 L108,87 L66,68", "M160,86 L145,104 L106,98 L62,90"], ["M66,68 L66,86 L66,104", "M62,90 L84,86 L66,104"]], "h": [[51, 62], [47, 86]], "chair": 0}, "remada": {"n": "Remada com mochila", "q": "3 séries de 12 por lado", "s": 3, "ph": "12", "how": "Apoie uma mão e um joelho numa cadeira firme, costas retas. Puxe a mochila, com pouco peso, levando o cotovelo ao quadril.", "l": [["M75,50 L125,52", "M75,50 L125,52"], ["M75,50 L68,66 L65,80", "M75,50 L68,66 L65,80"], ["M125,52 L108,80 L138,80", "M125,52 L108,80 L138,80"], ["M125,52 L140,78 L140,105", "M125,52 L140,78 L140,105"], ["M80,50 L80,72 L80,90", "M80,50 L104,42 L94,62"]], "h": [[61, 45], [61, 45]], "chair": 1}, "prancha": {"n": "Prancha", "q": "3 vezes de 20 a 30 s", "s": 3, "ph": "20", "how": "Antebraços e pontas dos pés no chão, corpo reto. Pare se o quadril cair ou a lombar doer.", "l": [["M42,104 L62,104 L62,80 L110,90 L160,104", "M42,104 L62,104 L62,80 L110,88 L160,104"]], "h": [[47, 74], [47, 74]], "chair": 0}};
+const PLAN={A:{n:'Treino A, leve',ex:['ponte','perd','inseto','lateral']},B:{n:'Treino B, força',ex:['agacha','flexao','remada','prancha']},C:{n:'Caminhada de 30 min',ex:[]},L:{n:'Caminhada leve, se quiser',ex:[]},D:{n:'Descanso',ex:[]}};
+const WEEK=['D','A','C','B','C','A','L'],SHORT={A:'A',B:'B',C:'cam.',L:'livre',D:'folga'};
+const DIET=[['Café da manhã','Ovo com pão e fruta, ou iogurte com fruta e aveia.'],['Lanche da manhã, se der fome','Uma fruta ou um iogurte.'],['Almoço','Meio prato de salada e legumes, 1/4 de arroz e feijão, 1/4 de proteína. Não pular.'],['Lanche da tarde','Fruta com um punhado de amendoim, iogurte, ou pão com queijo ou frango.'],['Jantar','Igual ao almoço, ou omelete com salada.'],['Fome à noite','Iogurte, leite ou fruta.']];
+let openEx='';
+function migrate(){
+ if(S.fit)return;
+ let h=S.habits.find(x=>/^trein/i.test(x.name));
+ if(!h){h=habit('Treino','5 minutos',[1,2,3,4,5]);S.habits.push(h)}
+ S.fit={hid:h.id,since:today(),log:{},body:[]};
+}
+const fitHabit=()=>S.habits.find(h=>h.id===S.fit.hid);
+const dayLog=()=>S.fit.log[today()]||(S.fit.log[today()]={ok:{},sets:{}});
+// Dias marcados "sem dor" desde a última dor. O B pede 7 desses e 2 semanas de treino leve.
+function noPain(){let n=0;for(const k of Object.keys(S.fit.log).sort().reverse()){const p=S.fit.log[k].pain;if(p>0)break;if(p===0)n++}return n}
+const bFrom=()=>addDays(new Date(S.fit.since+'T12:00'),14);
+const bFree=()=>noPain()>=7&&today()>=iso(bFrom());
+const kind=d=>{const k=WEEK[d.getDay()];return k==='B'&&!bFree()?'A':k};
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+function fig(k){
+ const e=EX[k],an=(t,a,b)=>still.matches?'':`<animate attributeName="${t}" values="${a};${a};${b};${b};${a}" keyTimes="0;.15;.45;.7;1" dur="3.5s" repeatCount="indefinite"/>`,[a,b]=e.h;
+ return `<svg class="fig" viewBox="0 0 200 115" role="img" aria-label="Movimento: ${e.n}"><path class="gr" d="M8 108H192"/>${e.chair?'<path class="gr" d="M55 80H125M60 80V105M120 80V105"/>':''}${e.l.map(([x,y])=>`<path d="${x}">${an('d',x,y)}</path>`).join('')}<circle cx="${a[0]}" cy="${a[1]}" r="9">${an('cx',a[0],b[0])}${an('cy',a[1],b[1])}</circle>${k==='remada'?`<rect class="bag" x="70" y="88" width="20" height="16" rx="5">${an('x',70,84)}${an('y',88,60)}</rect>`:''}</svg>`;
+}
+function chart(){
+ const b=S.fit.body.filter(x=>x.kg).slice(-12);if(b.length<2)return '';
+ const v=b.map(x=>+x.kg),lo=Math.min(...v)-.5,hi=Math.max(...v)+.5,pt=v.map((y,i)=>[10+i*280/(v.length-1),60-(y-lo)/(hi-lo)*50]);
+ return `<svg class="fig line2" viewBox="0 0 300 70" role="img" aria-label="Peso de ${v[0]} a ${v[v.length-1]} kg"><path d="M${pt.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L')}"/></svg>`;
+}
+function treino(){
+ const d=new Date(),h=fitHabit(),l=S.fit.log[today()]||{ok:{},sets:{}},hurt=l.pain>0,wanted=WEEK[d.getDay()];
+ let k=kind(d);if(k==='B'&&l.pain!==0)k='A';
+ const P=PLAN[k],done=h?.done[today()],rest=h?.rest?.[today()],n=P.ex.filter(x=>l.ok[x]).length,last=[...S.fit.body].reverse(),kg=last.find(x=>x.kg),cm=last.find(x=>x.cm);
+ const mon=addDays(d,-((d.getDay()+6)%7)),np=Math.min(7,noPain());
+ return `<h1>Treino</h1><div class="sm">${d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div>
+ <div class="card big" style="margin-top:12px"><div>Treino de hoje</div><b>${rest?'Descanso pela lombar':P.n}</b>
+ ${k==='D'||rest?'':`<button class="go" data-a="fdone">${done?'Concluído ✓':'Concluir'}</button>`}${P.ex.length&&!rest?`<div style="margin-top:12px;font-size:13px">${n} de ${P.ex.length} exercícios</div>`:''}</div>
+ <div class="card"><b>Como está a lombar hoje?</b><div class="pain">${['Sem dor','Um pouco','Doendo'].map((t,i)=>`<button class="${l.pain===i?'on p'+i:''}" aria-pressed="${l.pain===i}" data-a="pain" data-n="${i}">${t}</button>`).join('')}</div></div>
+ ${hurt?`<div class="card alert"><b>${l.pain===2?'Hoje, não force.':'Vá com calma.'}</b> ${k==='C'||k==='L'?'Caminhe só se não piorar, e encurte se precisar.':k==='D'?'Aproveite a folga.':'Só movimentos leves. Pare o exercício que aumentar a dor.'} Se a dor descer pela perna, der formigamento ou fraqueza, ou não melhorar em alguns dias, procure um médico. Perda de controle da urina ou do intestino, ou dormência na virilha: pronto-socorro na hora.${h&&k!=='D'?`<button class="add dk" data-a="rest">${rest?'Voltar atrás, vou treinar':'Descansar hoje (não conta como falta)'}</button>`:''}</div>`:''}
+ ${wanted==='B'&&k==='A'?`<div class="card sm">Hoje seria o treino B. ${bFree()?(hurt?'Com dor, fica o A.':'Marque "Sem dor" para liberar.'):'Ele ainda não liberou, então fica o A.'}</div>`:''}
+ ${rest?'':P.ex.map(x=>{const e=EX[x],o=openEx===x,ok=l.ok[x];return `<div class="card"><div class="row"><button class="ck ${ok?'on':''}" data-a="fex" data-n="${x}" aria-label="marcar ${e.n}">${ok?'✓':''}</button><button class="grow lt" data-a="fopen" data-n="${x}" aria-expanded="${o}"><b>${e.n}</b><div class="sm">${e.q}</div></button><button class="x" data-a="fopen" data-n="${x}" aria-label="ver como fazer ${e.n}">${o?'▴':'▾'}</button></div>
+ ${o?`${fig(x)}<div class="sm how">${e.how}</div><div class="sets">${Array.from({length:e.s},(_,i)=>`<label class="sm">Série ${i+1}<input class="field" inputmode="numeric" maxlength="4" data-f="fset" data-s="${x}" data-i="${i}" placeholder="${e.ph}" value="${esc(l.sets[x]?.[i])}"></label>`).join('')}</div>`:''}</div>`}).join('')}
+ <h2>Sua semana</h2><div class="card"><div class="week">${[0,1,2,3,4,5,6].map(i=>{const x=addDays(mon,i),s=h?status(h,x):'';return `<div class="${s==='x'?'r':s||'f'} ${iso(x)===today()?'now':''}"><span>${'STQQSSD'[i]}<br><small>${SHORT[kind(x)]}</small></span></div>`}).join('')}</div></div>
+ <h2>Treino B</h2><div class="card">${bFree()?'Liberado. Aparece às quartas, nos dias sem dor.':`<b>${np} de 7</b> dias marcados sem dor<div class="bar"><i style="width:${np/7*100}%"></i></div><div class="sm">Libera com 7 dias sem dor e a partir de ${bFrom().toLocaleDateString('pt-BR',{day:'numeric',month:'long'})}.</div>`}</div>
+ <h2>Medidas</h2><div class="card"><div class="row"><div class="grow">Peso<br><b>${kg?String(kg.kg).replace('.',',')+' kg':'sem registro'}</b></div><div class="grow">Cintura<br><b>${cm?String(cm.cm).replace('.',',')+' cm':'sem registro'}</b></div></div>${chart()}
+ <div class="sets"><input class="field" id="kg" inputmode="decimal" placeholder="Peso (kg)" aria-label="peso em kg"><input class="field" id="cm" inputmode="decimal" placeholder="Cintura (cm)" aria-label="cintura em cm"></div><button class="add" data-a="body">Salvar medidas de hoje</button><div class="sm" style="margin-top:8px">Uma vez por semana já basta.</div></div>
+ <h2>Alimentação</h2>${DIET.map(([t,x])=>`<details class="card"><summary>${t}</summary><div class="how">${x}</div></details>`).join('')}`;
+}
 function render(){
- $.innerHTML={hoje,mes,fluxo,ajustes}[tab]();
- document.getElementById('nav').innerHTML=[['hoje','Hoje'],['mes','Mês'],['fluxo','Fluxo'],['ajustes','Avisos']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab" data-n="${k}">${n}</button>`).join('');
+ $.innerHTML={hoje,treino,mes,fluxo,ajustes}[tab]();
+ document.getElementById('nav').innerHTML=[['hoje','Hoje'],['treino','Treino'],['mes','Mês'],['fluxo','Fluxo'],['ajustes','Avisos']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab" data-n="${k}">${n}</button>`).join('');
 }
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function push(){
@@ -68,6 +116,14 @@ document.addEventListener('click',async e=>{
  if(a==='tab'){tab=n;window.scrollTo(0,0)}
  else if(a==='sub'){const x=st.subs.find(x=>x.id===i);x.ok=!x.ok}
  else if(a==='hab'){const x=S.habits.find(x=>x.id===i);x.done[today()]?delete x.done[today()]:x.done[today()]=1}
+ else if(a==='fdone'||a==='rest'){let x=fitHabit();if(!x){x=habit('Treino','5 minutos',[1,2,3,4,5]);S.fit.hid=x.id;S.habits.push(x)}
+  const t=today();x.rest=x.rest||{};if(a==='fdone')x.done[t]?delete x.done[t]:x.done[t]=1;else if(x.rest[t])delete x.rest[t];else{x.rest[t]=1;delete x.done[t]}}
+ else if(a==='pain'){const l=dayLog();l.pain=l.pain===+n?undefined:+n;const x=fitHabit();if(!l.pain&&x?.rest)delete x.rest[today()]}
+ else if(a==='fex'){const l=dayLog();l.ok[n]?delete l.ok[n]:l.ok[n]=1}
+ else if(a==='fopen')openEx=openEx===n?'':n;
+ else if(a==='body'){const num=(q,lo,hi)=>{const v=document.getElementById(q).value.trim();if(!v)return null;const x=Math.round(parseFloat(v.replace(',','.'))*10)/10;return x>=lo&&x<=hi?x:NaN},kg=num('kg',30,300),cm=num('cm',40,200);
+  if(kg===null&&cm===null)return alert('Escreva o peso ou a cintura.');if(Number.isNaN(kg)||Number.isNaN(cm))return alert('Confira o número. Exemplo: 76,5');
+  let b=S.fit.body.find(x=>x.d===today());if(!b)S.fit.body.push(b={d:today()});if(kg)b.kg=kg;if(cm)b.cm=cm}
  else if(a==='min')min5=true;
  else if(a==='sel')sel=+n;
  else if(a==='mon')month=new Date(month.getFullYear(),month.getMonth()+ +n,1);
@@ -83,11 +139,12 @@ document.addEventListener('click',async e=>{
  else if(a==='copy'){await navigator.clipboard.writeText(S.push||'');return}
  else if(a==='test'){const m=message(S),r=await navigator.serviceWorker.ready;r.showNotification(m.title,{body:m.body,image:m.image,icon:'icon-192.png'}).catch(()=>alert('Ative as notificações primeiro.'));return}
  else if(a==='bk'){await navigator.clipboard.writeText(JSON.stringify({...S,push:''}));alert('Backup copiado.');return}
- else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo=''});S={...v,push:S.push}}catch{return alert('Backup inválido.')}}
+ else if(a==='rs'){try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v.habits)||!Array.isArray(v.steps))throw 0;if(!confirm('Substituir os dados atuais?'))return;v.habits.forEach(x=>{if(!String(x.photo).startsWith('data:image/jpeg;base64,')||/["<>]/.test(x.photo))x.photo=''});if(v.fit){const f=v.fit,o=x=>x&&typeof x==='object';if(!o(f.log)||!Array.isArray(f.body)||!/^\d{4}-\d\d-\d\d$/.test(f.since))throw 0;Object.values(f.log).forEach(l=>{l.ok=l.ok||{};l.sets=l.sets||{}});f.body=f.body.map(x=>({d:String(x.d),kg:+x.kg||undefined,cm:+x.cm||undefined}))}S={...v,push:S.push};migrate()}catch{return alert('Backup inválido.')}}
  await save(S);render();
 });
 document.addEventListener('input',e=>{
  const {f,s,i}=e.target.dataset,v=e.target.value;if(!f||f==='photo')return;
+ if(f==='fset'){const l=dayLog();(l.sets[s]=l.sets[s]||[])[+i]=v;save(S);return}
  const st=S.steps.find(x=>x.id===s),h=S.habits[sel];
  if(f==='step')st.name=v;else if(f==='sub')st.subs.find(x=>x.id===i).t=v;else if(f[0]==='h')h[f.slice(1)]=v;else S[f]=v;
  save(S);
@@ -96,7 +153,7 @@ document.addEventListener('change',async e=>{
  if(e.target.dataset.f==='photo'&&e.target.files[0]){S.habits[sel].photo=await shrink(e.target.files[0]);await save(S);render()}
  else if(e.target.dataset.f==='hname')render();
 });
-load().then(v=>{S=v||fresh();save(S);render()});
+load().then(v=>{S=v||fresh();migrate();save(S);render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)render()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
